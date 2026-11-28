@@ -2,6 +2,12 @@
 
 A free, ad-free, privacy-first Android storage cleaner by Kutija. All scanning stays on-device. Kotlin, Jetpack Compose and Material You. Android 11–16 (API 30–36).
 
+## Download
+
+**[Download NordClean v1.0.0 (APK)](https://github.com/tdavor/NordClean/releases/download/v1.0.0/NordClean-v1.0.0.apk)** · [Release notes](https://github.com/tdavor/NordClean/releases/tag/v1.0.0)
+
+Android 11 or later. This is a debug-signed test build. Download the APK, open it on your phone and allow installation from the chosen source if Android asks. Only install from this official repository. Device testing is still pending.
+
 ## Features
 - Duplicate images (SHA-256 of accessible bytes) and visually similar photos (64-bit dHash).
 - Review individual photos and request system-confirmed deletion; keep a copy of each exact group.
