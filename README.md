@@ -31,7 +31,7 @@ Support: https://buymeacoffee.com/wjkrddbhyx
 Author: Kutija — t.davor@gmail.com. Automatic update checks on startup can be disabled in About. The GitHub updater validates the SHA-256 digest, expected app identity, version code and installed signing certificate before invoking Android PackageInstaller. Google Play installations use Play for updates. Android may still require confirmation or Play Protect verification. No silent bypass is attempted.
 
 ## Persistent release signing (maintainer setup)
-Create and securely back up a dedicated NordClean PKCS12 keystore locally. Example (keytool prompts for a password):
+For Ubuntu/Linux with JDK 17 and authenticated GitHub CLI, run `bash scripts/setup-release-signing.sh` from the repository root. The helper creates the key outside the repo and uploads encrypted GitHub Actions secrets. It refuses to overwrite an existing key secret. Alternatively, create and securely back up a dedicated NordClean PKCS12 keystore locally. Example (keytool prompts for a password):
 
 ```sh
 keytool -genkeypair -storetype PKCS12 -keystore nordclean-release.p12 -alias nordclean -keyalg RSA -keysize 3072 -validity 10000
