@@ -64,4 +64,21 @@
     <string name="cache_clean">Rensa cache</string>
     <string name="cache_confirm">NordClean guidar dig genom varje vald app. Android kräver att du själv trycker på Rensa cache. Rensa inte appdata eller inloggningar.</string>
     <string name="cache_start">Starta guidad rensning</string>
+    <string name="about">Om</string>
+    <string name="author">Utvecklare</string>
+    <string name="close_about">Stäng</string>
+    <string name="update_short">Uppdatera</string>
+    <string name="update_privacy">Fil- och cacheanalys sker på enheten. Uppdateringskontroll och hämtning ansluter endast till GitHub.</string>
+    <string name="update_play">Google Play hanterar uppdateringar för denna installation.</string>
+    <string name="update_auto">Sök efter uppdateringar vid start</string>
+    <string name="update_check">Sök efter uppdateringar</string>
+    <string name="update_current">Du har den senaste versionen.</string>
+    <string name="update_available">Version %1$s finns tillgänglig</string>
+    <string name="update_download">Hämta och installera</string>
+    <string name="update_install">Installera verifierad uppdatering</string>
+    <string name="update_installing">Android bearbetar installationen.</string>
+    <string name="update_confirm">Bekräfta i Android</string>
+    <string name="update_signer">APK-signaturen matchar inte din installation. Uppdateringen avvisades. Använd den officiella GitHub-versionen för migrering.</string>
+    <string name="update_error">Uppdateringen misslyckades. Kontrollera anslutning, installationsbehörighet och tillgänglig version.</string>
+    <string name="update_security">Om Android frågar, tillåt installation från NordClean, återvänd hit och tryck Installera. Android kan kräva bekräftelse eller Play Protect-kontroll; dessa förblir aktiva.</string>
 </resources>
