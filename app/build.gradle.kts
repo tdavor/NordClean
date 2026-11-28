@@ -19,6 +19,7 @@ android {
         signingConfigs {
             create("githubRelease") {
                 storeFile = file(signingPath)
+                storeType = "PKCS12"
                 storePassword = System.getenv("NORDCLEAN_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("NORDCLEAN_KEY_ALIAS")
                 keyPassword = System.getenv("NORDCLEAN_KEY_PASSWORD")
