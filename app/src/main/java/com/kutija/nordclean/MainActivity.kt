@@ -66,11 +66,14 @@ private fun permissions(): Array<String> = when {
 @Composable
 fun CleanerScreen(vm: CleanerViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val batch by vm.batch.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var page by rememberSaveable { mutableIntStateOf(0) }
+    val currentPage by rememberUpdatedState(page)
+    var confirmCache by rememberSaveable { mutableStateOf(false) }
     var review by remember { mutableStateOf<StoredFile?>(null) }
     var deletionBusy by rememberSaveable { mutableStateOf(false) }
     var grants by remember { mutableStateOf(emptyList<String>()) }
@@ -95,7 +98,7 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel()) {
                 refreshGrants()
                 if (previous != grants) vm.invalidateFiles()
                 vm.refreshStorage()
-                if (page == 3) vm.analyze()
+                if (currentPage == 3) vm.analyze()
             }
         }
         owner.lifecycle.addObserver(observer)
@@ -183,17 +186,68 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel()) {
                     item {
                         Text(stringResource(R.string.cache_note))
                         if(!state.usage) Button(onClick={settings(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}) { Text(stringResource(R.string.usage_access)) }
-                        else Button(onClick=vm::analyze,enabled=!state.analyzing) { Text(stringResource(R.string.refresh)) }
+                        else Button(onClick=vm::analyze,enabled=!state.analyzing&&!batch.active&&!batch.measuring) { Text(stringResource(R.string.refresh)) }
                         if(state.analyzing) LinearProgressIndicator(Modifier.fillMaxWidth())
                         state.apps?.let { Text(stringResource(R.string.app_count,it.apps.size,it.failed)) }
                     }
-                    items(state.apps?.apps.orEmpty(),key={it.packageName}) { app ->
-                        Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Text(app.label,style=MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.cache_size,bytes(app.cache)),style=MaterialTheme.typography.titleLarge)
-                            Text(stringResource(R.string.total_size,bytes(app.app+app.data)))
-                            OutlinedButton(onClick={settings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+app.packageName)))}) { Text(stringResource(R.string.open_settings)) }
+                    val visible = state.apps?.apps.orEmpty()
+                    val eligible = visible.filter { it.cache > 0 }
+                    val selected = eligible.filter { it.packageName in batch.selected }
+                    if(batch.active || batch.measuring) item {
+                        Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                            Text(stringResource(R.string.cache_progress,batch.index.coerceAtMost(batch.queue.size),batch.queue.size),style=MaterialTheme.typography.titleLarge)
+                            LinearProgressIndicator(progress={ if(batch.queue.isEmpty()) 0f else batch.index.toFloat()/batch.queue.size },modifier=Modifier.fillMaxWidth())
+                            if(batch.measuring) {
+                                Text(stringResource(R.string.cache_measuring))
+                                LinearProgressIndicator(Modifier.fillMaxWidth())
+                            } else batch.current?.let { app ->
+                                Text(app.label,style=MaterialTheme.typography.headlineSmall)
+                                Text(stringResource(R.string.cache_size,bytes(app.cache)))
+                                Text(stringResource(R.string.cache_instructions))
+                                Button(onClick={
+                                    try {
+                                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+app.packageName)))
+                                        vm.cacheOpened()
+                                    } catch(e:Exception) { scope.launch { snackbar.showSnackbar(context.getString(R.string.failed)) } }
+                                },modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.open_settings)) }
+                                Button(onClick={vm.nextCache(false)},enabled=batch.opened,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.cache_next)) }
+                                OutlinedButton(onClick={vm.nextCache(true)}) { Text(stringResource(R.string.cache_skip)) }
+                                TextButton(onClick=vm::finishCache) { Text(stringResource(R.string.cache_finish)) }
+                            }
                         } }
+                    }
+                    if(!batch.active&&!batch.measuring) {
+                        batch.report?.let { report -> item {
+                            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                Text(stringResource(R.string.cache_report),style=MaterialTheme.typography.titleLarge)
+                                Text(stringResource(R.string.cache_reviewed,report.visited,report.skipped))
+                                Text(report.reduction?.let { stringResource(R.string.cache_reduced,bytes(it)) } ?: stringResource(R.string.cache_unknown))
+                                Text(stringResource(R.string.cache_measured,report.measuredGroups))
+                                Text(stringResource(R.string.cache_estimate))
+                            } }
+                        } }
+                        if(eligible.isNotEmpty()) item {
+                            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.cache_selected,selected.size),style=MaterialTheme.typography.titleMedium)
+                                Text(bytes(selected.groupBy { it.uid }.values.sumOf { group -> group.maxOf { it.cache } }),style=MaterialTheme.typography.headlineMedium)
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Checkbox(checked=selected.size==eligible.size,onCheckedChange={vm.selectAllCache()},enabled=!state.analyzing)
+                                    Text(stringResource(R.string.cache_select_all))
+                                }
+                                Button(onClick={confirmCache=true},enabled=selected.isNotEmpty()&&state.usage&&!state.analyzing,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.cache_clean)) }
+                            } }
+                        }
+                        items(visible,key={it.packageName}) { app ->
+                            Card(Modifier.fillMaxWidth()) { Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Checkbox(checked=app.packageName in batch.selected&&app.cache>0,onCheckedChange={vm.toggleCache(app.packageName)},enabled=app.cache>0&&!state.analyzing)
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    Text(app.label,style=MaterialTheme.typography.titleMedium)
+                                    Text(stringResource(R.string.cache_size,bytes(app.cache)),style=MaterialTheme.typography.titleLarge)
+                                    Text(stringResource(R.string.total_size,bytes(app.app+app.data)))
+                                    OutlinedButton(onClick={settings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+app.packageName)))}) { Text(stringResource(R.string.open_settings)) }
+                                }
+                            } }
+                        }
                     }
                 }
                 4 -> {
@@ -212,7 +266,7 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel()) {
                     }
                     if(Build.VERSION.SDK_INT>=33) item { OutlinedButton(onClick={settings(Intent(Settings.ACTION_APP_LOCALE_SETTINGS,Uri.parse("package:"+context.packageName)))}) { Text(stringResource(R.string.language)) } }
                     item {
-                        Text("NordClean 1.0.0 · Kutija",style=MaterialTheme.typography.titleMedium)
+                        Text("NordClean 1.1.0 · Kutija",style=MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.privacy))
                         OutlinedButton(onClick={settings(Intent(Intent.ACTION_VIEW,Uri.parse("https://buymeacoffee.com/wjkrddbhyx")))}) { Text("Buy Me a Coffee") }
                     }
@@ -220,6 +274,7 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel()) {
             }
         }
     }
+    if(confirmCache) AlertDialog(onDismissRequest={confirmCache=false},title={Text(stringResource(R.string.cache_clean))},text={Text(stringResource(R.string.cache_confirm))},confirmButton={TextButton(onClick={confirmCache=false;vm.beginCache()}){Text(stringResource(R.string.cache_start))}},dismissButton={TextButton(onClick={confirmCache=false}){Text(stringResource(R.string.cancel))}})
     review?.let { file ->
         AlertDialog(onDismissRequest={review=null},title={Text(file.name)},text={
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {

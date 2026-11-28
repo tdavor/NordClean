@@ -4,15 +4,15 @@ A free, ad-free, privacy-first Android storage cleaner by Kutija. All scanning s
 
 ## Download
 
-**[Download NordClean v1.0.0 (APK)](https://github.com/tdavor/NordClean/releases/download/v1.0.0/NordClean-v1.0.0.apk)** · [Release notes](https://github.com/tdavor/NordClean/releases/tag/v1.0.0)
+**[Download the latest NordClean APK](https://github.com/tdavor/NordClean/releases/latest)** · [All versions](https://github.com/tdavor/NordClean/releases)
 
-Android 11 or later. This is a debug-signed test build. Download the APK, open it on your phone and allow installation from the chosen source if Android asks. Only install from this official repository. Device testing is still pending.
+Android 11 or later. This is a debug-signed test build. Download the APK, open it on your phone and allow installation from the chosen source if Android asks. Only install from this official repository. Device testing is still pending. Debug signatures can differ between CI builds; if Android rejects the update, uninstall the previous debug build first (this resets NordClean settings).
 
 ## Features
 - Duplicate images (SHA-256 of accessible bytes) and visually similar photos (64-bit dHash).
 - Review individual photos and request system-confirmed deletion; keep a copy of each exact group.
 - Large media, old downloads and APKs in accessible documents; empty folders in explicitly granted SAF trees.
-- App storage/cache statistics with Usage Access; manual cache clearing through Android App info.
+- App storage/cache statistics with Usage Access; select multiple apps, review total cache and follow guided manual cleaning through Android App info. The report compares available cache statistics before and after the session. No Shizuku, root or Accessibility Service.
 - Dynamic colors, dark theme, English, Swedish and Croatian system/app languages.
 
 ## Access and limits
@@ -23,6 +23,6 @@ Install JDK 17, Android SDK 36 and Gradle 8.13, then run:
 ```sh
 gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
-GitHub Actions builds a debug APK; a successful main build tags v1.0.0. Debug APK is for testing, not Play distribution. Device QA is required before public release.
+GitHub Actions builds a debug APK; a successful main build publishes a new versioned GitHub release when the version changes. Debug APK is for testing, not Play distribution. Device QA is required before public release.
 
 Support: https://buymeacoffee.com/wjkrddbhyx

@@ -47,4 +47,21 @@
     <string name="delete">Radera fil</string>
     <string name="delete_failed">Radering stoppad: filen har ändrats, en kopia kunde inte verifieras eller åtkomst saknas.</string>
     <string name="review">Granska</string>
+    <string name="cache_progress">Genomgångna steg: %1$d av %2$d</string>
+    <string name="cache_measuring">Kontrollerar uppdaterad cachestatistik…</string>
+    <string name="cache_instructions">Öppna Appinformation, välj Lagring och cache och sedan Rensa cache. Välj inte Rensa lagring. Gå tillbaka till NordClean och fortsätt.</string>
+    <string name="cache_next">Fortsätt till nästa</string>
+    <string name="cache_skip">Hoppa över appen</string>
+    <string name="cache_finish">Avsluta nu</string>
+    <string name="cache_report">Rapport om cacherensning</string>
+    <string name="cache_reviewed">Granskade: %1$d • Överhoppade eller ej besökta: %2$d</string>
+    <string name="cache_reduced">Uppskattad nettominskning av cache: %1$s</string>
+    <string name="cache_unknown">Cachens minskning kunde inte mätas.</string>
+    <string name="cache_measured">Uppmätta app-UID-grupper: %1$d</string>
+    <string name="cache_estimate">Baserat på statistik före och efter för tillgängliga appar. Appar kan återskapa cache; öppnade inställningar bevisar inte att cache rensats.</string>
+    <string name="cache_selected">Valda appar: %1$d</string>
+    <string name="cache_select_all">Välj alla med cache</string>
+    <string name="cache_clean">Rensa cache</string>
+    <string name="cache_confirm">NordClean guidar dig genom varje vald app. Android kräver att du själv trycker på Rensa cache. Rensa inte appdata eller inloggningar.</string>
+    <string name="cache_start">Starta guidad rensning</string>
 </resources>

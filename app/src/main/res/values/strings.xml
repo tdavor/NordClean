@@ -47,4 +47,21 @@
     <string name="delete">Delete file</string>
     <string name="delete_failed">Deletion blocked: the file changed, a copy could not be verified, or access is unavailable.</string>
     <string name="review">Review</string>
+    <string name="cache_progress">Reviewed steps: %1$d of %2$d</string>
+    <string name="cache_measuring">Checking updated cache statistics…</string>
+    <string name="cache_instructions">Open App info, choose Storage &amp; cache, then Clear cache. Do not select Clear storage. Return to NordClean and continue.</string>
+    <string name="cache_next">Continue to next</string>
+    <string name="cache_skip">Skip app</string>
+    <string name="cache_finish">Finish now</string>
+    <string name="cache_report">Cache cleaning report</string>
+    <string name="cache_reviewed">Reviewed: %1$d • Skipped or unvisited: %2$d</string>
+    <string name="cache_reduced">Estimated net cache reduction: %1$s</string>
+    <string name="cache_unknown">Cache reduction could not be measured.</string>
+    <string name="cache_measured">Measured app UID groups: %1$d</string>
+    <string name="cache_estimate">Based on before-and-after statistics for available apps. Apps can rebuild cache; opening settings does not prove that cache was cleared.</string>
+    <string name="cache_selected">Selected apps: %1$d</string>
+    <string name="cache_select_all">Select all with cache</string>
+    <string name="cache_clean">Clean cache</string>
+    <string name="cache_confirm">NordClean will guide you through each selected app. Android requires you to tap Clear cache yourself. Your app data and sign-ins must not be cleared.</string>
+    <string name="cache_start">Start guided cleaning</string>
 </resources>
