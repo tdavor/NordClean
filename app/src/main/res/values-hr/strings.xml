@@ -64,4 +64,21 @@
     <string name="cache_clean">Očisti cache</string>
     <string name="cache_confirm">NordClean će te voditi kroz svaku odabranu aplikaciju. Android zahtijeva da sam pritisneš Obriši predmemoriju. Ne briši podatke aplikacije ni prijave.</string>
     <string name="cache_start">Pokreni vođeno čišćenje</string>
+    <string name="about">O aplikaciji</string>
+    <string name="author">Autor</string>
+    <string name="close_about">Zatvori</string>
+    <string name="update_short">Ažuriranje</string>
+    <string name="update_privacy">Analiza datoteka i predmemorije ostaje na uređaju. Provjera i preuzimanje ažuriranja povezuju se samo s GitHubom.</string>
+    <string name="update_play">Google Play upravlja ažuriranjima ove instalacije.</string>
+    <string name="update_auto">Provjeri ažuriranja pri pokretanju</string>
+    <string name="update_check">Provjeri ažuriranja</string>
+    <string name="update_current">Imate najnoviju verziju.</string>
+    <string name="update_available">Dostupna je verzija %1$s</string>
+    <string name="update_download">Preuzmi i instaliraj</string>
+    <string name="update_install">Instaliraj provjereno ažuriranje</string>
+    <string name="update_installing">Android obrađuje instalaciju.</string>
+    <string name="update_confirm">Potvrdi u Androidu</string>
+    <string name="update_signer">Potpis APK-a ne odgovara instalaciji. Ažuriranje je odbijeno. Za migraciju koristite službeno GitHub izdanje.</string>
+    <string name="update_error">Ažuriranje nije uspjelo. Provjerite vezu, dozvolu instalacije i dostupnost izdanja.</string>
+    <string name="update_security">Ako Android zatraži, dopustite instalacije iz NordCleana, vratite se ovdje i pritisnite Instaliraj. Android može tražiti potvrdu ili Play Protect provjeru; one ostaju aktivne.</string>
 </resources>

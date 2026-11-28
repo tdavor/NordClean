@@ -27,30 +27,76 @@ jobs:
         with:
           name: NordClean-debug
           path: app/build/outputs/apk/debug/app-debug.apk
-  release:
+  tag:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      actions: read
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Publish verified version
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.run_id }}
+      - name: Tag verified source version
         run: |
           set -euo pipefail
           VERSION=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           TAG="v$VERSION"
-          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
-            echo "Version $TAG already tagged; not replacing it."
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            git tag "$TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$TAG"
+          fi
+  release:
+    needs: [build, tag]
+    if: always() && needs.build.result == 'success' && (needs.tag.result == 'success' || (github.event_name == 'workflow_dispatch' && needs.tag.result == 'skipped')) && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK 36
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.13'
+      - name: Build signed release
+        env:
+          NORDCLEAN_KEYSTORE_B64: ${{ secrets.NORDCLEAN_KEYSTORE_B64 }}
+          NORDCLEAN_KEYSTORE_PASSWORD: ${{ secrets.NORDCLEAN_KEYSTORE_PASSWORD }}
+          NORDCLEAN_KEY_ALIAS: ${{ secrets.NORDCLEAN_KEY_ALIAS }}
+          NORDCLEAN_KEY_PASSWORD: ${{ secrets.NORDCLEAN_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$NORDCLEAN_KEYSTORE_B64" || -z "$NORDCLEAN_KEYSTORE_PASSWORD" || -z "$NORDCLEAN_KEY_ALIAS" || -z "$NORDCLEAN_KEY_PASSWORD" ]]; then
+            echo "::error::Configure the persistent NordClean release signing secrets before publishing."
+            exit 1
+          fi
+          export NORDCLEAN_KEYSTORE_PATH="$RUNNER_TEMP/nordclean-signing.p12"
+          trap 'rm -f "$NORDCLEAN_KEYSTORE_PATH"' EXIT
+          printf '%s' "$NORDCLEAN_KEYSTORE_B64" | base64 --decode > "$NORDCLEAN_KEYSTORE_PATH"
+          chmod 600 "$NORDCLEAN_KEYSTORE_PATH"
+          gradle --no-daemon :app:assembleRelease
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+      - name: Publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Version $TAG already released; not replacing it."
             exit 0
           fi
-          gh run download "$RUN_ID" --name NordClean-debug --dir dist
-          mv dist/app-debug.apk "dist/NordClean-$TAG.apk"
-          gh release create "$TAG" "dist/NordClean-$TAG.apk" --target "$GITHUB_SHA" --title "NordClean $TAG" --notes "Debug-signed Android test build. Guided cache cleaning: select apps and clear cache manually in Android settings. No privileged services or automatic cache deletion. Device testing pending. Debug signatures may differ between builds; uninstall the old debug version if Android rejects the update."
+          git fetch origin "refs/tags/$TAG:refs/tags/$TAG"
+          test "$(git rev-list -n 1 "$TAG")" = "$GITHUB_SHA"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/NordClean-$TAG.apk"
+          gh release create "$TAG" "dist/NordClean-$TAG.apk" --verify-tag --title "NordClean $TAG" --notes "Signed release. About, author contact, automatic update checks and verified Android PackageInstaller updates. First migration from debug builds requires uninstall/reinstall if signatures differ. Android may still require install confirmation or Play Protect verification."

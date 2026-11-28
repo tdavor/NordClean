@@ -64,4 +64,21 @@
     <string name="cache_clean">Clean cache</string>
     <string name="cache_confirm">NordClean will guide you through each selected app. Android requires you to tap Clear cache yourself. Your app data and sign-ins must not be cleared.</string>
     <string name="cache_start">Start guided cleaning</string>
+    <string name="about">About</string>
+    <string name="author">Author</string>
+    <string name="close_about">Close</string>
+    <string name="update_short">Update</string>
+    <string name="update_privacy">File and cache analysis stays on your device. Update checks and downloads connect only to GitHub.</string>
+    <string name="update_play">Google Play manages updates for this installation.</string>
+    <string name="update_auto">Check for updates at startup</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_current">You have the latest version.</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_download">Download and install</string>
+    <string name="update_install">Install verified update</string>
+    <string name="update_installing">Android is processing the installation.</string>
+    <string name="update_confirm">Confirm in Android</string>
+    <string name="update_signer">The APK signing key does not match your installation. Update refused. Use the official GitHub release for migration.</string>
+    <string name="update_error">Update failed. Check your connection, install permission and release availability.</string>
+    <string name="update_security">If Android asks, allow installs from NordClean, return here and tap Install. Android may require confirmation or Play Protect verification; these remain enabled.</string>
 </resources>

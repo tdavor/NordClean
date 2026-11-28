@@ -37,6 +37,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
+import com.kutija.nordclean.update.AboutDialog
+import com.kutija.nordclean.update.UpdateViewModel
 import com.kutija.nordclean.domain.*
 import com.kutija.nordclean.presentation.CleanerViewModel
 import kotlinx.coroutines.CancellationException
@@ -64,7 +66,11 @@ private fun permissions(): Array<String> = when {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CleanerScreen(vm: CleanerViewModel = viewModel()) {
+fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel = viewModel()) {
+    val update by updater.state.collectAsStateWithLifecycle()
+    var showAbout by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { updater.start() }
+    if(showAbout) AboutDialog(updater) { showAbout=false }
     val state by vm.state.collectAsStateWithLifecycle()
     val batch by vm.batch.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -110,7 +116,7 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel()) {
     val partialPhotos = Build.VERSION.SDK_INT >= 34 && Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED in grants && !fullPhotos
     val nav = listOf(R.string.home,R.string.duplicates,R.string.files,R.string.apps,R.string.settings)
     Scaffold(
-        topBar={ TopAppBar(title={ Text("NordClean") }) },
+        topBar={ TopAppBar(title={ Text("NordClean") },actions={ TextButton(onClick={showAbout=true}) { Text(stringResource(if(update.release!=null) R.string.update_short else R.string.about)) } }) },
         snackbarHost={ SnackbarHost(snackbar) },
         bottomBar={ NavigationBar {
             nav.forEachIndexed { index, label -> NavigationBarItem(selected=page==index,onClick={page=index; if(index==3) vm.analyze()},icon={ Text(listOf("◉","▣","▤","▥","⚙")[index],style=MaterialTheme.typography.titleLarge) },label={ Text(stringResource(label),maxLines=1) }) }
@@ -266,7 +272,8 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel()) {
                     }
                     if(Build.VERSION.SDK_INT>=33) item { OutlinedButton(onClick={settings(Intent(Settings.ACTION_APP_LOCALE_SETTINGS,Uri.parse("package:"+context.packageName)))}) { Text(stringResource(R.string.language)) } }
                     item {
-                        Text("NordClean 1.1.0 · Kutija",style=MaterialTheme.typography.titleMedium)
+                        Text("NordClean "+BuildConfig.VERSION_NAME+" · Kutija",style=MaterialTheme.typography.titleMedium)
+                        OutlinedButton(onClick={showAbout=true}) { Text(stringResource(R.string.about)) }
                         Text(stringResource(R.string.privacy))
                         OutlinedButton(onClick={settings(Intent(Intent.ACTION_VIEW,Uri.parse("https://buymeacoffee.com/wjkrddbhyx")))}) { Text("Buy Me a Coffee") }
                     }

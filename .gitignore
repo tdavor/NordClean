@@ -19,3 +19,7 @@ render.experimental.xml
 *.keystore
 google-services.json
 *.hprof
+
+# Private signing material
+*.p12
+*.pfx
