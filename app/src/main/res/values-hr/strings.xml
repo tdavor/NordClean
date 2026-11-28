@@ -47,4 +47,21 @@
     <string name="delete">Obriši datoteku</string>
     <string name="delete_failed">Brisanje blokirano: datoteka je promijenjena, kopija nije potvrđena ili nema pristupa.</string>
     <string name="review">Pregled</string>
+    <string name="cache_progress">Obrađeni koraci: %1$d od %2$d</string>
+    <string name="cache_measuring">Provjera novih podataka o predmemoriji…</string>
+    <string name="cache_instructions">Otvori informacije o aplikaciji, odaberi Pohrana i predmemorija, zatim Obriši predmemoriju. Nemoj odabrati brisanje pohrane. Vrati se u NordClean i nastavi.</string>
+    <string name="cache_next">Nastavi na sljedeću</string>
+    <string name="cache_skip">Preskoči aplikaciju</string>
+    <string name="cache_finish">Završi sada</string>
+    <string name="cache_report">Izvještaj o čišćenju predmemorije</string>
+    <string name="cache_reviewed">Pregledano: %1$d • Preskočeno ili neposjećeno: %2$d</string>
+    <string name="cache_reduced">Procijenjeno neto smanjenje predmemorije: %1$s</string>
+    <string name="cache_unknown">Smanjenje predmemorije nije bilo moguće izmjeriti.</string>
+    <string name="cache_measured">Izmjerene skupine UID aplikacija: %1$d</string>
+    <string name="cache_estimate">Temelji se na statistici prije i poslije za dostupne aplikacije. Aplikacije mogu ponovno stvarati predmemoriju; otvaranje postavki nije dokaz brisanja.</string>
+    <string name="cache_selected">Odabrane aplikacije: %1$d</string>
+    <string name="cache_select_all">Odaberi sve s predmemorijom</string>
+    <string name="cache_clean">Očisti cache</string>
+    <string name="cache_confirm">NordClean će te voditi kroz svaku odabranu aplikaciju. Android zahtijeva da sam pritisneš Obriši predmemoriju. Ne briši podatke aplikacije ni prijave.</string>
+    <string name="cache_start">Pokreni vođeno čišćenje</string>
 </resources>
