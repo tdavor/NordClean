@@ -10,10 +10,22 @@ android {
         applicationId = "com.kutija.nordclean"
         minSdk = 30
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
+    val signingPath = System.getenv("NORDCLEAN_KEYSTORE_PATH")
+    if (!signingPath.isNullOrBlank()) {
+        signingConfigs {
+            create("githubRelease") {
+                storeFile = file(signingPath)
+                storePassword = System.getenv("NORDCLEAN_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("NORDCLEAN_KEY_ALIAS")
+                keyPassword = System.getenv("NORDCLEAN_KEY_PASSWORD")
+            }
+        }
+        buildTypes { getByName("release") { signingConfig = signingConfigs.getByName("githubRelease") } }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
