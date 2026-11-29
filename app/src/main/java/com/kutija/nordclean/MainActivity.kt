@@ -15,6 +15,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import java.text.DateFormat
+import java.util.Date
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -78,6 +82,14 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var page by rememberSaveable { mutableIntStateOf(0) }
+    var browserOnly by rememberSaveable { mutableStateOf(false) }
+    var unusedDays by rememberSaveable { mutableIntStateOf(30) }
+    var screenshotDays by rememberSaveable { mutableIntStateOf(0) }
+    var screenshotSize by rememberSaveable { mutableStateOf(false) }
+    var pendingCount by rememberSaveable { mutableIntStateOf(0) }
+    var pendingBytes by rememberSaveable { mutableLongStateOf(0) }
+    val notifyPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.scan() }
+    fun startScan() { if(Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.scan() }
     val currentPage by rememberUpdatedState(page)
     var confirmCache by rememberSaveable { mutableStateOf(false) }
     var review by remember { mutableStateOf<StoredFile?>(null) }
@@ -94,6 +106,8 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
     val pickTree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.addTree(uri) }
     val delete = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
         deletionBusy = false
+        if(it.resultCode==android.app.Activity.RESULT_OK && pendingCount>0) vm.recordHistory("files",pendingCount,pendingBytes)
+        pendingCount=0;pendingBytes=0
         vm.scan()
         scope.launch { snackbar.showSnackbar(context.getString(R.string.refreshed)) }
     }
@@ -102,9 +116,9 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
             if (event == Lifecycle.Event.ON_RESUME) {
                 val previous = grants
                 refreshGrants()
-                if (previous != grants) vm.invalidateFiles()
+                if (previous.isNotEmpty() && previous != grants) vm.invalidateFiles()
                 vm.refreshStorage()
-                if (currentPage == 3) vm.analyze()
+                if (currentPage in listOf(3,6)) vm.analyze()
             }
         }
         owner.lifecycle.addObserver(observer)
@@ -114,12 +128,13 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
     val scan = state.scan
     val fullPhotos = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES in grants else Manifest.permission.READ_EXTERNAL_STORAGE in grants
     val partialPhotos = Build.VERSION.SDK_INT >= 34 && Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED in grants && !fullPhotos
-    val nav = listOf(R.string.home,R.string.duplicates,R.string.files,R.string.apps,R.string.settings)
+    val nav = listOf(R.string.home,R.string.clean_hub,R.string.apps,R.string.history_title,R.string.settings)
+    val navPages=listOf(0,7,3,8,4)
     Scaffold(
         topBar={ TopAppBar(title={ Text("NordClean") },actions={ TextButton(onClick={showAbout=true}) { Text(stringResource(if(update.release!=null) R.string.update_short else R.string.about)) } }) },
         snackbarHost={ SnackbarHost(snackbar) },
         bottomBar={ NavigationBar {
-            nav.forEachIndexed { index, label -> NavigationBarItem(selected=page==index,onClick={page=index; if(index==3) vm.analyze()},icon={ Text(listOf("◉","▣","▤","▥","⚙")[index],style=MaterialTheme.typography.titleLarge) },label={ Text(stringResource(label),maxLines=1) }) }
+            nav.forEachIndexed { index, label -> NavigationBarItem(selected=page==navPages[index] || (index==1 && page in listOf(1,2,5)) || (index==2 && page==6),onClick={page=navPages[index]; if(index==2) {browserOnly=false;vm.analyze()}},icon={ Text(listOf("⌂","✦","▦","◷","⚙")[index],style=MaterialTheme.typography.titleLarge) },label={ Text(stringResource(label),maxLines=1) }) }
         } }
     ) { padding ->
         LazyColumn(modifier=Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -148,14 +163,18 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
                     item {
                         Text(stringResource(if(fullPhotos) R.string.full_media else if(partialPhotos) R.string.partial_media else R.string.no_media))
                         OutlinedButton(onClick={mediaPermission.launch(permissions())},enabled=!state.scanning&&!deletionBusy) { Text(stringResource(R.string.media_access)) }
-                        Button(onClick=vm::scan,enabled=!state.scanning&&!deletionBusy,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan)) }
+                        Button(onClick={startScan()},enabled=!state.scanning&&!deletionBusy,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan)) }
                         if(scan!=null) Text(stringResource(R.string.scan_count,scan.count,scan.failed))
+                        if(state.lastScan>0) Text(stringResource(R.string.last_scan,DateFormat.getDateTimeInstance().format(Date(state.lastScan))))
                     }
                     val dupBytes = scan?.groups?.filter { it.exact }?.sumOf { group -> group.files.drop(1).sumOf { it.size } }
                     val cacheBytes = state.apps?.apps?.groupBy { it.uid }?.values?.sumOf { group -> group.maxOf { it.cache } }
                     item { Summary(R.string.duplicates,dupBytes?.let(bytes),{page=1}) }
                     item { Summary(R.string.large,scan?.large?.sumOf{it.size}?.let(bytes),{page=2}) }
-                    item { Summary(R.string.apps,cacheBytes?.let(bytes),{page=3;vm.analyze()}) }
+                    item { Summary(R.string.apps,cacheBytes?.let(bytes),{page=3;browserOnly=false;vm.analyze()}) }
+                    item { Summary(R.string.screenshots,scan?.screenshots?.sumOf{it.size}?.let(bytes),{page=5}) }
+                    item { Summary(R.string.browsers,null,{page=3;browserOnly=true;vm.analyze()}) }
+                    item { Summary(R.string.unused_apps,null,{page=6;vm.analyze()}) }
                     item { Summary(R.string.old,scan?.old?.sumOf{it.size}?.let(bytes),{page=2}) }
                     item { Text(stringResource(R.string.overlap),style=MaterialTheme.typography.bodySmall) }
                     item { Text(stringResource(R.string.privacy),style=MaterialTheme.typography.bodyMedium) }
@@ -190,14 +209,16 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
                 }
                 3 -> {
                     item {
-                        Text(stringResource(R.string.cache_note))
+                        Text(stringResource(if(browserOnly) R.string.browsers else R.string.apps),style=MaterialTheme.typography.headlineMedium)
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { FilterChip(!browserOnly,{browserOnly=false},label={Text(stringResource(R.string.apps))});FilterChip(browserOnly,{browserOnly=true},label={Text(stringResource(R.string.browsers))}) }
+                        Text(stringResource(if(browserOnly) R.string.browser_safe else R.string.cache_note))
                         if(!state.usage) Button(onClick={settings(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}) { Text(stringResource(R.string.usage_access)) }
                         else Button(onClick=vm::analyze,enabled=!state.analyzing&&!batch.active&&!batch.measuring) { Text(stringResource(R.string.refresh)) }
                         if(state.analyzing) LinearProgressIndicator(Modifier.fillMaxWidth())
                         state.apps?.let { Text(stringResource(R.string.app_count,it.apps.size,it.failed)) }
                     }
-                    val visible = state.apps?.apps.orEmpty()
-                    val eligible = visible.filter { it.cache > 0 }
+                    val visible = state.apps?.apps.orEmpty().filter { !browserOnly || it.browser }
+                    val eligible = visible.filter { it.cache > 0 && it.packageName !in state.protectedApps }
                     val selected = eligible.filter { it.packageName in batch.selected }
                     if(batch.active || batch.measuring) item {
                         Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -237,7 +258,7 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
                                 Text(stringResource(R.string.cache_selected,selected.size),style=MaterialTheme.typography.titleMedium)
                                 Text(bytes(selected.groupBy { it.uid }.values.sumOf { group -> group.maxOf { it.cache } }),style=MaterialTheme.typography.headlineMedium)
                                 Row(verticalAlignment=Alignment.CenterVertically) {
-                                    Checkbox(checked=selected.size==eligible.size,onCheckedChange={vm.selectAllCache()},enabled=!state.analyzing)
+                                    Checkbox(checked=selected.size==eligible.size,onCheckedChange={vm.selectAllCache(browserOnly)},enabled=!state.analyzing)
                                     Text(stringResource(R.string.cache_select_all))
                                 }
                                 Button(onClick={confirmCache=true},enabled=selected.isNotEmpty()&&state.usage&&!state.analyzing,modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.cache_clean)) }
@@ -245,9 +266,10 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
                         }
                         items(visible,key={it.packageName}) { app ->
                             Card(Modifier.fillMaxWidth()) { Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
-                                Checkbox(checked=app.packageName in batch.selected&&app.cache>0,onCheckedChange={vm.toggleCache(app.packageName)},enabled=app.cache>0&&!state.analyzing)
+                                Checkbox(checked=app.packageName in batch.selected&&app.cache>0,onCheckedChange={vm.toggleCache(app.packageName)},enabled=app.cache>0&&!state.analyzing&&app.packageName !in state.protectedApps)
                                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                                     Text(app.label,style=MaterialTheme.typography.titleMedium)
+                                    TextButton(onClick={vm.toggleProtectedApp(app.packageName)}) { Text(stringResource(if(app.packageName in state.protectedApps) R.string.unprotect else R.string.protect)) }
                                     Text(stringResource(R.string.cache_size,bytes(app.cache)),style=MaterialTheme.typography.titleLarge)
                                     Text(stringResource(R.string.total_size,bytes(app.app+app.data)))
                                     OutlinedButton(onClick={settings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+app.packageName)))}) { Text(stringResource(R.string.open_settings)) }
@@ -256,7 +278,64 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
                         }
                     }
                 }
+                5 -> {
+                    item {
+                        Text(stringResource(R.string.screenshots),style=MaterialTheme.typography.headlineMedium)
+                        Text(stringResource(R.string.screenshot_note))
+                        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            listOf(0,7,30,90).forEach { n -> FilterChip(screenshotDays==n,{screenshotDays=n},label={Text(if(n==0) stringResource(R.string.all_items) else stringResource(R.string.days,n))}) }
+                        }
+                        FilterChip(screenshotSize,{screenshotSize=!screenshotSize},label={Text(stringResource(R.string.sort_size))})
+                    }
+                    val cutoff=System.currentTimeMillis()-screenshotDays*86_400_000L
+                    val shots=scan?.screenshots.orEmpty().filter { screenshotDays==0 || it.modified in 1 until cutoff }.let { if(screenshotSize) it.sortedByDescending { f -> f.size } else it }
+                    items(shots,key={it.uri.toString()}) { shot -> FileCard(shot,bytes(shot.size),!state.scanning&&!deletionBusy,{review=shot}) }
+                }
+                6 -> {
+                    item {
+                        Text(stringResource(R.string.unused_apps),style=MaterialTheme.typography.headlineMedium)
+                        Text(stringResource(R.string.unused_note))
+                        if(!state.usage) Button(onClick={settings(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}){Text(stringResource(R.string.usage_access))}
+                        else OutlinedButton(onClick=vm::analyze,enabled=!state.analyzing){Text(stringResource(R.string.refresh))}
+                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf(30,60,90).forEach { n -> FilterChip(unusedDays==n,{unusedDays=n},label={Text(stringResource(R.string.days,n))}) } }
+                    }
+                    val candidates=state.apps?.apps.orEmpty().filter { unusedFor(it,unusedDays,System.currentTimeMillis()) && it.packageName !in state.protectedApps }.sortedByDescending { it.app+it.data }
+                    items(candidates,key={it.packageName}) { app ->
+                        Card { Column(Modifier.padding(16.dp)) {
+                            Text(app.label,style=MaterialTheme.typography.titleLarge)
+                            Text(bytes(app.app+app.data))
+                            Text(DateFormat.getDateInstance().format(Date(app.lastUsed)))
+                            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                TextButton(onClick={settings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+app.packageName)))}){Text(stringResource(R.string.open_settings))}
+                                TextButton(onClick={settings(Intent(Intent.ACTION_DELETE,Uri.parse("package:"+app.packageName)))}){Text(stringResource(R.string.uninstall_app))}
+                            }
+                            TextButton(onClick={vm.toggleProtectedApp(app.packageName)}){Text(stringResource(R.string.protect))}
+                        } }
+                    }
+                }
+                7 -> {
+                    item { Text(stringResource(R.string.clean_hub),style=MaterialTheme.typography.headlineMedium) }
+                    item { Summary(R.string.duplicates,null,{page=1}) }
+                    item { Summary(R.string.screenshots,null,{page=5}) }
+                    item { Summary(R.string.large,null,{page=2}) }
+                    item { Summary(R.string.browsers,null,{page=3;browserOnly=true;vm.analyze()}) }
+                }
+                8 -> {
+                    item { Text(stringResource(R.string.history_title),style=MaterialTheme.typography.headlineMedium);Text(stringResource(R.string.history_note));TextButton(onClick=vm::clearHistory){Text(stringResource(R.string.clear_history))} }
+                    items(state.history) { entry ->
+                        val p=entry.split("|")
+                        if(p.size==4) Card { Column(Modifier.padding(16.dp)) {
+                            Text(DateFormat.getDateTimeInstance().format(Date(p[0].toLongOrNull() ?: 0)))
+                            Text(stringResource(if(p[1]=="cache") R.string.apps else R.string.files)+" · "+p[2])
+                            Text(p[3].toLongOrNull()?.takeIf{it>=0}?.let(bytes) ?: "—")
+                        } }
+                    }
+                }
                 4 -> {
+                    item {
+                        Row(verticalAlignment=Alignment.CenterVertically) { Text(stringResource(R.string.periodic_scan),modifier=Modifier.weight(1f));Switch(checked=state.periodic,onCheckedChange=vm::setPeriodic) }
+                        Text(stringResource(R.string.periodic_note),style=MaterialTheme.typography.bodySmall)
+                    }
                     item {
                         Text(stringResource(R.string.large_threshold),style=MaterialTheme.typography.titleMedium)
                         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -281,16 +360,17 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
             }
         }
     }
-    if(confirmCache) AlertDialog(onDismissRequest={confirmCache=false},title={Text(stringResource(R.string.cache_clean))},text={Text(stringResource(R.string.cache_confirm))},confirmButton={TextButton(onClick={confirmCache=false;vm.beginCache()}){Text(stringResource(R.string.cache_start))}},dismissButton={TextButton(onClick={confirmCache=false}){Text(stringResource(R.string.cancel))}})
+    if(confirmCache) AlertDialog(onDismissRequest={confirmCache=false},title={Text(stringResource(R.string.cache_clean))},text={Text(stringResource(R.string.cache_confirm))},confirmButton={TextButton(onClick={confirmCache=false;vm.beginCache(browserOnly)}){Text(stringResource(R.string.cache_start))}},dismissButton={TextButton(onClick={confirmCache=false}){Text(stringResource(R.string.cancel))}})
     review?.let { file ->
         AlertDialog(onDismissRequest={review=null},title={Text(file.name)},text={
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 if(file.image) AsyncImage(model=file.uri,contentDescription=file.name,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxWidth().height(220.dp))
                 Text(bytes(file.size))
                 Text(stringResource(R.string.delete_note))
+                TextButton(onClick={vm.toggleProtectedFile(file.uri)}) { Text(stringResource(if(file.uri.toString() in state.protectedFiles) R.string.unprotect else R.string.protect)) }
             }
         },confirmButton={
-            TextButton(onClick={
+            TextButton(enabled=file.uri.toString() !in state.protectedFiles && !state.scanning && !deletionBusy,onClick={
                 review=null
                 deletionBusy=true
                 scope.launch {
@@ -298,10 +378,12 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
                         if(file.document) {
                             val ok=vm.files.deleteDocument(file)
                             deletionBusy=false
+                            if(ok) vm.recordHistory("files",1,file.size)
                             vm.scan()
                             snackbar.showSnackbar(context.getString(if(ok) R.string.refreshed else R.string.failed))
                         } else {
                             val request=vm.files.deleteRequest(file,state.scan?.groups.orEmpty())
+                            pendingCount=1;pendingBytes=file.size
                             delete.launch(IntentSenderRequest.Builder(request.intentSender).build())
                         }
                     } catch(e:CancellationException) { deletionBusy=false;throw e }
@@ -313,7 +395,8 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
 }
 @Composable
 private fun Summary(label: Int, amount: String?, onClick:()->Unit) {
-    Card(onClick=onClick,modifier=Modifier.fillMaxWidth()) { Row(Modifier.padding(18.dp),verticalAlignment=Alignment.CenterVertically) {
+    val tint=when(label){R.string.duplicates->Color(0xFFF4C9E6);R.string.screenshots->Color(0xFFDDD2FF);R.string.browsers->Color(0xFFBDE5FF);R.string.unused_apps->Color(0xFFFFD6AF);R.string.apps->Color(0xFFB7EBD8);else->Color(0xFFFFE6A3)}
+    Card(onClick=onClick,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),colors=CardDefaults.cardColors(containerColor=tint,contentColor=Color(0xFF19252C))) { Row(Modifier.padding(20.dp),verticalAlignment=Alignment.CenterVertically) {
         Text(stringResource(label),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
         Text(amount ?: "—",style=MaterialTheme.typography.titleLarge)
     } }
