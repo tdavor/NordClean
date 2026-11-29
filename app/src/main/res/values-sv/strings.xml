@@ -81,4 +81,23 @@
     <string name="update_signer">APK-signaturen matchar inte din installation. Uppdateringen avvisades. Använd den officiella GitHub-versionen för migrering.</string>
     <string name="update_error">Uppdateringen misslyckades. Kontrollera anslutning, installationsbehörighet och tillgänglig version.</string>
     <string name="update_security">Om Android frågar, tillåt installation från NordClean, återvänd hit och tryck Installera. Android kan kräva bekräftelse eller Play Protect-kontroll; dessa förblir aktiva.</string>
+    <string name="background_running">Skannar filer i bakgrunden</string>
+    <string name="clean_hub">Rensa</string>
+    <string name="history_title">Historik</string>
+    <string name="last_scan">Senaste skanning: %1$s</string>
+    <string name="screenshots">Skärmbilder</string>
+    <string name="browsers">Webbläsarcache</string>
+    <string name="unused_apps">Oanvända appar</string>
+    <string name="browser_safe">Rensa endast Android-cache i Appinformation. Rensa aldrig lagring. Lösenord och inloggningar är inte målet, men webbläsare kan bete sig olika.</string>
+    <string name="protect">Skydda</string>
+    <string name="unprotect">Ta bort skydd</string>
+    <string name="screenshot_note">Granska skärmbilder före radering. Favoriter undantas från listan.</string>
+    <string name="all_items">Alla</string>
+    <string name="sort_size">Sortera efter storlek</string>
+    <string name="unused_note">Endast synliga icke-systemappar med registrerad användning visas. Saknad historik bevisar inte inaktivitet.</string>
+    <string name="uninstall_app">Avinstallera</string>
+    <string name="history_note">Lokal rensningshistorik. Filstorlekar och cacheförändringar är uppskattningar.</string>
+    <string name="clear_history">Rensa historik</string>
+    <string name="periodic_scan">Daglig bakgrundsskanning</string>
+    <string name="periodic_note">Valfri daglig skanning vid laddning. Android kan skjuta upp eller stoppa bakgrundsarbete. Ingen automatisk radering.</string>
 </resources>

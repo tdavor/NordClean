@@ -81,4 +81,23 @@
     <string name="update_signer">Potpis APK-a ne odgovara instalaciji. Ažuriranje je odbijeno. Za migraciju koristite službeno GitHub izdanje.</string>
     <string name="update_error">Ažuriranje nije uspjelo. Provjerite vezu, dozvolu instalacije i dostupnost izdanja.</string>
     <string name="update_security">Ako Android zatraži, dopustite instalacije iz NordCleana, vratite se ovdje i pritisnite Instaliraj. Android može tražiti potvrdu ili Play Protect provjeru; one ostaju aktivne.</string>
+    <string name="background_running">Skeniranje datoteka u pozadini</string>
+    <string name="clean_hub">Čišćenje</string>
+    <string name="history_title">Povijest</string>
+    <string name="last_scan">Zadnje skeniranje: %1$s</string>
+    <string name="screenshots">Snimke zaslona</string>
+    <string name="browsers">Cache preglednika</string>
+    <string name="unused_apps">Nekorištene aplikacije</string>
+    <string name="browser_safe">Brišite samo Android cache u informacijama o aplikaciji. Nikad ne brišite pohranu. Lozinke i prijave nisu cilj, ali preglednici se mogu ponašati različito.</string>
+    <string name="protect">Zaštiti</string>
+    <string name="unprotect">Ukloni zaštitu</string>
+    <string name="screenshot_note">Pregledajte snimke prije brisanja. Favoriti nisu na popisu.</string>
+    <string name="all_items">Sve</string>
+    <string name="sort_size">Sortiraj po veličini</string>
+    <string name="unused_note">Prikazuju se samo vidljive nesistemske aplikacije s evidentiranim korištenjem. Nedostatak povijesti nije dokaz neaktivnosti.</string>
+    <string name="uninstall_app">Deinstaliraj</string>
+    <string name="history_note">Lokalna povijest čišćenja. Veličine i promjene cachea su procjene.</string>
+    <string name="clear_history">Obriši povijest</string>
+    <string name="periodic_scan">Dnevno skeniranje u pozadini</string>
+    <string name="periodic_note">Opcionalno dnevno skeniranje tijekom punjenja. Android može odgoditi ili zaustaviti rad u pozadini. Bez automatskog brisanja.</string>
 </resources>

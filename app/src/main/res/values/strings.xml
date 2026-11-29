@@ -81,4 +81,23 @@
     <string name="update_signer">The APK signing key does not match your installation. Update refused. Use the official GitHub release for migration.</string>
     <string name="update_error">Update failed. Check your connection, install permission and release availability.</string>
     <string name="update_security">If Android asks, allow installs from NordClean, return here and tap Install. Android may require confirmation or Play Protect verification; these remain enabled.</string>
+    <string name="background_running">Scanning files in background</string>
+    <string name="clean_hub">Clean</string>
+    <string name="history_title">History</string>
+    <string name="last_scan">Last scan: %1$s</string>
+    <string name="screenshots">Screenshots</string>
+    <string name="browsers">Browser cache</string>
+    <string name="unused_apps">Unused apps</string>
+    <string name="browser_safe">Only clear Android cache in App info. Never clear storage. Passwords and logins are not targeted, but individual browsers may behave differently.</string>
+    <string name="protect">Protect</string>
+    <string name="unprotect">Remove protection</string>
+    <string name="screenshot_note">Review screenshots before deleting. Favorites are excluded from this list.</string>
+    <string name="all_items">All</string>
+    <string name="sort_size">Sort by size</string>
+    <string name="unused_note">Only visible non-system apps with recorded usage are shown. Missing usage history is not proof of inactivity.</string>
+    <string name="uninstall_app">Uninstall</string>
+    <string name="history_note">Local cleaning history. File sizes and cache changes are estimates.</string>
+    <string name="clear_history">Clear history</string>
+    <string name="periodic_scan">Daily background scan</string>
+    <string name="periodic_note">Optional daily scan while charging. Android may defer or stop background work. No automatic deletion.</string>
 </resources>

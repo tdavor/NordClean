@@ -16,10 +16,10 @@ class AndroidFiles(private val context: Context): FileRepository {
     private val projection = arrayOf("_id", "_display_name", "_size", "date_modified", "generation_modified")
     private suspend fun media(collection: Uri, image: Boolean): List<StoredFile> {
         val result = mutableListOf<StoredFile>()
-        resolver.query(collection, projection, "_size > 0 AND is_pending = 0 AND is_trashed = 0", null, "date_modified DESC")?.use { cursor ->
+        resolver.query(collection, if(image) projection + arrayOf("relative_path","is_favorite") else projection, "_size > 0 AND is_pending = 0 AND is_trashed = 0", null, "date_modified DESC")?.use { cursor ->
             while (cursor.moveToNext()) {
                 currentCoroutineContext().ensureActive()
-                result += StoredFile(ContentUris.withAppendedId(collection, cursor.getLong(0)), cursor.getString(1) ?: "Media", cursor.getLong(2), cursor.getLong(3)*1000, cursor.getLong(4), image)
+                result += StoredFile(ContentUris.withAppendedId(collection, cursor.getLong(0)), cursor.getString(1) ?: "Media", cursor.getLong(2), cursor.getLong(3)*1000, cursor.getLong(4), image, screenshot = image && isScreenshot(cursor.getString(1).orEmpty(),cursor.getString(5).orEmpty()), favorite = image && cursor.getInt(6)!=0)
             }
         }
         return result
@@ -104,7 +104,7 @@ class AndroidFiles(private val context: Context): FileRepository {
         val cutoff = System.currentTimeMillis() - days.toLong()*86_400_000L
         Scan(groups, files.filter { it.size >= threshold }.sortedByDescending { it.size },
             files.filter { it.modified in 1 until cutoff && (it.document || it.name.endsWith(".apk",true)) }.sortedBy { it.modified },
-            folders.sorted(), files.size, failed)
+            folders.sorted(), files.size, failed, files.filter { it.screenshot && !it.favorite }.sortedByDescending { it.modified })
     }
     private fun unchanged(file: StoredFile): Boolean = resolver.query(file.uri, projection, null, null, null)?.use {
         it.moveToFirst() && it.getLong(2) == file.size && it.getLong(3)*1000 == file.modified && it.getLong(4) == file.generation
@@ -116,6 +116,16 @@ class AndroidFiles(private val context: Context): FileRepository {
             require(group.files.any { it.uri != file.uri && unchanged(it) && Hashing.sha256(resolver,it.uri) == original })
         }
         MediaStore.createDeleteRequest(resolver, listOf(file.uri))
+    }
+    suspend fun screenshotDeleteRequest(files: List<StoredFile>,groups: List<DuplicateGroup>,protectedUris: Set<String>): PendingIntent = withContext(Dispatchers.IO) {
+        require(files.isNotEmpty() && files.size<=500)
+        for(file in files) {
+            require(file.screenshot && !file.favorite && !file.document && file.uri.authority==MediaStore.AUTHORITY && file.uri.toString() !in protectedUris && unchanged(file))
+            require(groups.none { it.exact && file in it.files })
+            val favorite=resolver.query(file.uri,arrayOf("is_favorite"),null,null,null)?.use { it.moveToFirst() && it.getInt(0)==0 } ?: false
+            require(favorite)
+        }
+        MediaStore.createDeleteRequest(resolver,files.map { it.uri })
     }
     suspend fun deleteDocument(file: StoredFile): Boolean = withContext(Dispatchers.IO) {
         require(file.document)
