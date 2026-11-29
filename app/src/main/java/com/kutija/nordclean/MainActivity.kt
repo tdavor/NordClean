@@ -31,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -88,6 +89,7 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
     var screenshotSize by rememberSaveable { mutableStateOf(false) }
     var selectedShots by remember { mutableStateOf(setOf<String>()) }
     var confirmShots by remember { mutableStateOf(false) }
+    var pendingShots by remember { mutableStateOf<List<StoredFile>>(emptyList()) }
     var pendingCount by rememberSaveable { mutableIntStateOf(0) }
     var pendingBytes by rememberSaveable { mutableLongStateOf(0) }
     val notifyPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.scan() }
@@ -108,10 +110,11 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
     val pickTree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.addTree(uri) }
     val delete = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
         deletionBusy = false
-        if(it.resultCode==android.app.Activity.RESULT_OK && pendingCount>0) vm.recordHistory("files",pendingCount,pendingBytes)
+        val deleted=it.resultCode==android.app.Activity.RESULT_OK
+        if(deleted && pendingCount>0) { vm.recordHistory("files",pendingCount,pendingBytes);selectedShots=emptySet() }
         pendingCount=0;pendingBytes=0
         vm.scan()
-        scope.launch { snackbar.showSnackbar(context.getString(R.string.refreshed)) }
+        scope.launch { snackbar.showSnackbar(context.getString(if(deleted) R.string.refreshed else R.string.cancel)) }
     }
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -295,7 +298,7 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
                     val selected=allowed.filter { it.uri.toString() in selectedShots }.take(500)
                     item {
                         Row(verticalAlignment=Alignment.CenterVertically) { Checkbox(checked=allowed.isNotEmpty()&&allowed.all { it.uri.toString() in selectedShots },onCheckedChange={v -> selectedShots=if(v) allowed.map{it.uri.toString()}.toSet() else emptySet() });Text(stringResource(R.string.all_items)) }
-                        Button(onClick={confirmShots=true},enabled=selected.isNotEmpty()&&!state.scanning&&!deletionBusy) { Text(stringResource(R.string.delete)+" ("+selected.size+") · "+bytes(selected.sumOf{it.size})) }
+                        Button(onClick={pendingShots=selected.toList();confirmShots=true},enabled=selected.isNotEmpty()&&!state.scanning&&!deletionBusy) { Text(stringResource(R.string.delete)+" ("+selected.size+") · "+bytes(selected.sumOf{it.size})) }
                     }
                     items(shots,key={it.uri.toString()}) { shot ->
                         Row(verticalAlignment=Alignment.CenterVertically) {
@@ -303,20 +306,7 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
                             Box(Modifier.weight(1f)) { FileCard(shot,bytes(shot.size),!state.scanning&&!deletionBusy,{review=shot}) }
                         }
                     }
-                    if(confirmShots) item {
-                        AlertDialog(onDismissRequest={confirmShots=false},title={Text(stringResource(R.string.delete))},text={Text(stringResource(R.string.delete_note))},confirmButton={TextButton(onClick={
-                            confirmShots=false;deletionBusy=true
-                            scope.launch {
-                                try {
-                                    val request=vm.files.screenshotDeleteRequest(selected,state.scan?.groups.orEmpty(),state.protectedFiles)
-                                    pendingCount=selected.size;pendingBytes=selected.sumOf{it.size}
-                                    delete.launch(IntentSenderRequest.Builder(request.intentSender).build())
-                                    selectedShots=emptySet()
-                                } catch(e:CancellationException){deletionBusy=false;throw e}
-                                catch(e:Exception){deletionBusy=false;pendingCount=0;pendingBytes=0;snackbar.showSnackbar(context.getString(R.string.delete_failed))}
-                            }
-                        }){Text(stringResource(R.string.delete))}},dismissButton={TextButton(onClick={confirmShots=false}){Text(stringResource(R.string.cancel))}})
-                    }
+
                 }
                 6 -> {
                     item {
@@ -387,6 +377,20 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
             }
         }
     }
+    if(confirmShots) {
+                        AlertDialog(onDismissRequest={confirmShots=false},title={Text(stringResource(R.string.delete)+" ("+pendingShots.size+")")},text={Text(stringResource(R.string.delete_note))},confirmButton={TextButton(onClick={
+                            confirmShots=false;deletionBusy=true
+                            scope.launch {
+                                try {
+                                    val request=vm.files.screenshotDeleteRequest(pendingShots,state.scan?.groups.orEmpty(),state.protectedFiles)
+                                    pendingCount=pendingShots.size;pendingBytes=pendingShots.sumOf{it.size}
+                                    delete.launch(IntentSenderRequest.Builder(request.intentSender).build())
+                                    // Selection is cleared only after Android confirms deletion.
+                                } catch(e:CancellationException){deletionBusy=false;throw e}
+                                catch(e:Exception){deletionBusy=false;pendingCount=0;pendingBytes=0;snackbar.showSnackbar(context.getString(R.string.delete_failed))}
+                            }
+                        }){Text(stringResource(R.string.delete))}},dismissButton={TextButton(onClick={confirmShots=false}){Text(stringResource(R.string.cancel))}})
+                    }
     if(confirmCache) AlertDialog(onDismissRequest={confirmCache=false},title={Text(stringResource(R.string.cache_clean))},text={Text(stringResource(R.string.cache_confirm))},confirmButton={TextButton(onClick={confirmCache=false;vm.beginCache(browserOnly)}){Text(stringResource(R.string.cache_start))}},dismissButton={TextButton(onClick={confirmCache=false}){Text(stringResource(R.string.cancel))}})
     review?.let { file ->
         AlertDialog(onDismissRequest={review=null},title={Text(file.name)},text={
@@ -432,7 +436,6 @@ private fun Summary(label: Int, amount: String?, onClick:()->Unit) {
 private fun FileCard(file: StoredFile, size:String, enabled:Boolean, onClick:()->Unit) {
     Card(modifier=Modifier.fillMaxWidth()) { Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         if(file.image) AsyncImage(model=file.uri,contentDescription=file.name,contentScale=ContentScale.Crop,modifier=Modifier.size(64.dp))
-        Column(Modifier.weight(1f)) { Text(file.name); Text(size,style=MaterialTheme.typography.bodySmall) }
-        TextButton(onClick=onClick,enabled=enabled) { Text(stringResource(R.string.review)) }
+        Column(Modifier.weight(1f)) { Text(file.name,maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodyMedium); Text(size,style=MaterialTheme.typography.bodySmall); TextButton(onClick=onClick,enabled=enabled,contentPadding=PaddingValues(0.dp)) { Text(stringResource(R.string.review),maxLines=1) } }
     } }
 }
