@@ -16,10 +16,10 @@ class AndroidFiles(private val context: Context): FileRepository {
     private val projection = arrayOf("_id", "_display_name", "_size", "date_modified", "generation_modified")
     private suspend fun media(collection: Uri, image: Boolean): List<StoredFile> {
         val result = mutableListOf<StoredFile>()
-        resolver.query(collection, projection, "_size > 0 AND is_pending = 0 AND is_trashed = 0", null, "date_modified DESC")?.use { cursor ->
+        resolver.query(collection, if(image) projection + arrayOf("relative_path","is_favorite") else projection, "_size > 0 AND is_pending = 0 AND is_trashed = 0", null, "date_modified DESC")?.use { cursor ->
             while (cursor.moveToNext()) {
                 currentCoroutineContext().ensureActive()
-                result += StoredFile(ContentUris.withAppendedId(collection, cursor.getLong(0)), cursor.getString(1) ?: "Media", cursor.getLong(2), cursor.getLong(3)*1000, cursor.getLong(4), image)
+                result += StoredFile(ContentUris.withAppendedId(collection, cursor.getLong(0)), cursor.getString(1) ?: "Media", cursor.getLong(2), cursor.getLong(3)*1000, cursor.getLong(4), image, screenshot = image && isScreenshot(cursor.getString(1).orEmpty(),cursor.getString(5).orEmpty()), favorite = image && cursor.getInt(6)!=0)
             }
         }
         return result
@@ -104,7 +104,7 @@ class AndroidFiles(private val context: Context): FileRepository {
         val cutoff = System.currentTimeMillis() - days.toLong()*86_400_000L
         Scan(groups, files.filter { it.size >= threshold }.sortedByDescending { it.size },
             files.filter { it.modified in 1 until cutoff && (it.document || it.name.endsWith(".apk",true)) }.sortedBy { it.modified },
-            folders.sorted(), files.size, failed)
+            folders.sorted(), files.size, failed, files.filter { it.screenshot && !it.favorite }.sortedByDescending { it.modified })
     }
     private fun unchanged(file: StoredFile): Boolean = resolver.query(file.uri, projection, null, null, null)?.use {
         it.moveToFirst() && it.getLong(2) == file.size && it.getLong(3)*1000 == file.modified && it.getLong(4) == file.generation
