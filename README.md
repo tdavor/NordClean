@@ -38,3 +38,6 @@ keytool -genkeypair -storetype PKCS12 -keystore nordclean-release.p12 -alias nor
 ```
 
 Configure repository Actions secrets: NORDCLEAN_KEYSTORE_B64 (base64 of the keystore), NORDCLEAN_KEYSTORE_PASSWORD, NORDCLEAN_KEY_ALIAS (nordclean), NORDCLEAN_KEY_PASSWORD. Never commit the keystore or passwords. Only the main-branch release job uses these secrets; PR tests remain debug builds. The release job intentionally refuses publication if signing is not configured. Keep the same key for every subsequent release. Migration from older debug-signed builds may require one uninstall/reinstall, resetting NordClean settings; do not uninstall other apps.
+
+## Smart Cleaning 1.3
+Color-coded dashboard, browser-only guided cache cleaning, screenshot review and batch deletion (up to 500; favorites and exact duplicate groups excluded from batch), unused apps with 30/60/90-day filters, protected apps/files and local cleaning history. File scans run through WorkManager and save an atomic local snapshot. Optional daily scan while charging is best-effort; Android may defer or stop it, especially for long jobs. No deletion in background. Browser cleaning never requests clear storage. Usage history is limited to visible apps and available Android records. No guarantee that clearing another app's cache preserves every login.
