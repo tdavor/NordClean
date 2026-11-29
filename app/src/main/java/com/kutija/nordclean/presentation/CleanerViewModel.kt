@@ -5,6 +5,7 @@ import android.net.Uri
 import android.content.Intent
 import androidx.work.WorkManager
 import androidx.work.WorkInfo
+import androidx.work.getWorkInfosForUniqueWorkFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.kutija.nordclean.data.*
@@ -18,7 +19,7 @@ class CleanerViewModel(application: Application): AndroidViewModel(application) 
     val files = AndroidFiles(application)
     private val appRepository = AndroidApps(application)
     private val preferences = application.getSharedPreferences("settings",0)
-    private val _state = MutableStateFlow(UiState(threshold=preferences.getInt("threshold",50),days=preferences.getInt("days",90),periodic=preferences.getBoolean("periodic",false),protectedApps=preferences.getStringSet("protectedApps",emptySet()).orEmpty().toSet(),protectedFiles=preferences.getStringSet("protectedFiles",emptySet()).orEmpty().toSet(),history=preferences.getString("history","").orEmpty().lines().filter { it.isNotBlank() }))
+    private val _state = MutableStateFlow(UiState(threshold=preferences.getInt("threshold",50),days=preferences.getInt("days",90),periodic=preferences.getBoolean("periodic",false),protectedApps=preferences.getStringSet("protectedApps",emptySet()).orEmpty().toSet(),protectedFiles=preferences.getStringSet("protectedFiles",emptySet()).orEmpty().toSet(),history=preferences.getString("history","").orEmpty().lines().filter { it.isNotBlank() })))
     val state = _state.asStateFlow()
     private val _batch = MutableStateFlow(CacheBatch())
     val batch = _batch.asStateFlow()
