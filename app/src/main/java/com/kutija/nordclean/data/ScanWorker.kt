@@ -45,14 +45,14 @@ class ScanWorker(c: Context,p: WorkerParameters): CoroutineWorker(c,p) {
         val c=applicationContext
         val prefs=c.getSharedPreferences("settings",0)
         return try {
-            setForeground(info(0))
+            if (!inputData.getBoolean("periodic",false)) setForeground(info(0))
             val grants=c.contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }
             val roots=grants.filter { android.provider.DocumentsContract.isTreeUri(it) }
             val docs=grants.filterNot { android.provider.DocumentsContract.isTreeUri(it) }
             val s=AndroidFiles(c).scan(docs,roots,prefs.getInt("threshold",50)*1_000_000L,prefs.getInt("days",90)) { n ->
                 if(n%50==0) setProgressAsync(workDataOf("progress" to n))
             }
-            ensureActive()
+            currentCoroutineContext().ensureActive()
             withContext(Dispatchers.IO) { ScanDisk.write(c,s) }
             Result.success()
         } catch(e: CancellationException) { throw e } catch(e: Exception) { Result.failure() }
@@ -68,7 +68,7 @@ class ScanWorker(c: Context,p: WorkerParameters): CoroutineWorker(c,p) {
     companion object {
         const val NAME="nordclean-scan"
         const val PERIOD="nordclean-periodic"
-        fun enqueue(c: Context) { WorkManager.getInstance(c).enqueueUniqueWork(NAME,ExistingWorkPolicy.KEEP,OneTimeWorkRequestBuilder<ScanWorker>().build()) }
+        fun enqueue(c: Context, periodic: Boolean = false) { WorkManager.getInstance(c).enqueueUniqueWork(NAME,ExistingWorkPolicy.KEEP,OneTimeWorkRequestBuilder<ScanWorker>().setInputData(workDataOf("periodic" to periodic)).build()) }
         fun periodic(c: Context,on: Boolean) {
             val wm=WorkManager.getInstance(c)
             if(on) wm.enqueueUniquePeriodicWork(PERIOD,ExistingPeriodicWorkPolicy.KEEP,PeriodicWorkRequestBuilder<ScheduleScanWorker>(24,TimeUnit.HOURS).setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).setRequiresCharging(true).build()).build())
@@ -77,5 +77,5 @@ class ScanWorker(c: Context,p: WorkerParameters): CoroutineWorker(c,p) {
     }
 }
 class ScheduleScanWorker(c: Context,p: WorkerParameters): CoroutineWorker(c,p) {
-    override suspend fun doWork(): Result { ScanWorker.enqueue(applicationContext);return Result.success() }
+    override suspend fun doWork(): Result { ScanWorker.enqueue(applicationContext,true);return Result.success() }
 }
