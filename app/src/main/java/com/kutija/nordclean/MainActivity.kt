@@ -86,6 +86,8 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
     var unusedDays by rememberSaveable { mutableIntStateOf(30) }
     var screenshotDays by rememberSaveable { mutableIntStateOf(0) }
     var screenshotSize by rememberSaveable { mutableStateOf(false) }
+    var selectedShots by remember { mutableStateOf(setOf<String>()) }
+    var confirmShots by remember { mutableStateOf(false) }
     var pendingCount by rememberSaveable { mutableIntStateOf(0) }
     var pendingBytes by rememberSaveable { mutableLongStateOf(0) }
     val notifyPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.scan() }
@@ -289,7 +291,32 @@ fun CleanerScreen(vm: CleanerViewModel = viewModel(), updater: UpdateViewModel =
                     }
                     val cutoff=System.currentTimeMillis()-screenshotDays*86_400_000L
                     val shots=scan?.screenshots.orEmpty().filter { screenshotDays==0 || it.modified in 1 until cutoff }.let { if(screenshotSize) it.sortedByDescending { f -> f.size } else it }
-                    items(shots,key={it.uri.toString()}) { shot -> FileCard(shot,bytes(shot.size),!state.scanning&&!deletionBusy,{review=shot}) }
+                    val allowed=shots.filter { shot -> shot.uri.toString() !in state.protectedFiles && scan?.groups.orEmpty().none { g -> g.exact && shot in g.files } }
+                    val selected=allowed.filter { it.uri.toString() in selectedShots }.take(500)
+                    item {
+                        Row(verticalAlignment=Alignment.CenterVertically) { Checkbox(checked=allowed.isNotEmpty()&&allowed.all { it.uri.toString() in selectedShots },onCheckedChange={v -> selectedShots=if(v) allowed.map{it.uri.toString()}.toSet() else emptySet() });Text(stringResource(R.string.all_items)) }
+                        Button(onClick={confirmShots=true},enabled=selected.isNotEmpty()&&!state.scanning&&!deletionBusy) { Text(stringResource(R.string.delete)+" ("+selected.size+") · "+bytes(selected.sumOf{it.size})) }
+                    }
+                    items(shots,key={it.uri.toString()}) { shot ->
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Checkbox(checked=shot.uri.toString() in selectedShots,onCheckedChange={v -> selectedShots=if(v) selectedShots+shot.uri.toString() else selectedShots-shot.uri.toString()},enabled=shot in allowed&&!state.scanning&&!deletionBusy)
+                            Box(Modifier.weight(1f)) { FileCard(shot,bytes(shot.size),!state.scanning&&!deletionBusy,{review=shot}) }
+                        }
+                    }
+                    if(confirmShots) item {
+                        AlertDialog(onDismissRequest={confirmShots=false},title={Text(stringResource(R.string.delete))},text={Text(stringResource(R.string.delete_note))},confirmButton={TextButton(onClick={
+                            confirmShots=false;deletionBusy=true
+                            scope.launch {
+                                try {
+                                    val request=vm.files.screenshotDeleteRequest(selected,state.scan?.groups.orEmpty(),state.protectedFiles)
+                                    pendingCount=selected.size;pendingBytes=selected.sumOf{it.size}
+                                    delete.launch(IntentSenderRequest.Builder(request.intentSender).build())
+                                    selectedShots=emptySet()
+                                } catch(e:CancellationException){deletionBusy=false;throw e}
+                                catch(e:Exception){deletionBusy=false;pendingCount=0;pendingBytes=0;snackbar.showSnackbar(context.getString(R.string.delete_failed))}
+                            }
+                        }){Text(stringResource(R.string.delete))}},dismissButton={TextButton(onClick={confirmShots=false}){Text(stringResource(R.string.cancel))}})
+                    }
                 }
                 6 -> {
                     item {
