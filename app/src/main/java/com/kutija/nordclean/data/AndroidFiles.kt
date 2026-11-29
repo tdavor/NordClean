@@ -117,6 +117,16 @@ class AndroidFiles(private val context: Context): FileRepository {
         }
         MediaStore.createDeleteRequest(resolver, listOf(file.uri))
     }
+    suspend fun screenshotDeleteRequest(files: List<StoredFile>,groups: List<DuplicateGroup>,protectedUris: Set<String>): PendingIntent = withContext(Dispatchers.IO) {
+        require(files.isNotEmpty() && files.size<=500)
+        for(file in files) {
+            require(file.screenshot && !file.favorite && !file.document && file.uri.authority==MediaStore.AUTHORITY && file.uri.toString() !in protectedUris && unchanged(file))
+            require(groups.none { it.exact && file in it.files })
+            val favorite=resolver.query(file.uri,arrayOf("is_favorite"),null,null,null)?.use { it.moveToFirst() && it.getInt(0)==0 } ?: false
+            require(favorite)
+        }
+        MediaStore.createDeleteRequest(resolver,files.map { it.uri })
+    }
     suspend fun deleteDocument(file: StoredFile): Boolean = withContext(Dispatchers.IO) {
         require(file.document)
         val doc = DocumentFile.fromSingleUri(context,file.uri) ?: return@withContext false
